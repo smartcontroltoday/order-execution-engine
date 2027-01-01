@@ -5,7 +5,7 @@ use rust_decimal::Decimal;
 use thiserror::Error;
 use tokio::{
     sync::{broadcast, mpsc, oneshot},
-    task::JoinHandle,
+    task::{AbortHandle, JoinHandle},
 };
 
 use crate::{
@@ -262,11 +262,24 @@ impl Engine {
             Actor::restore(config, gateway, journal, clock, ids, receiver, updates.clone()).await?;
         let recovery = actor.recover().await?;
         let task = tokio::spawn(actor.run());
-        Ok(RunningEngine { handle: EngineHandle { commands, updates }, recovery, task })
+        let guard = AbortOnDrop(task.abort_handle());
+        let handle = EngineHandle { commands, updates };
+        Ok(RunningEngine { handle, recovery, task, _guard: guard })
     }
 }
 
-/// A started engine.
+/// Aborts a task when dropped.
+#[derive(Debug)]
+struct AbortOnDrop(AbortHandle);
+
+impl Drop for AbortOnDrop {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
+/// A started engine. Dropping this value stops the engine task, so that no detached engine keeps
+/// trading.
 #[derive(Debug)]
 pub struct RunningEngine {
     /// Use this to talk to the engine.
@@ -274,6 +287,7 @@ pub struct RunningEngine {
     /// What was found while recovering.
     pub recovery: RecoveryReport,
     task: JoinHandle<Result<(), EngineError>>,
+    _guard: AbortOnDrop,
 }
 
 impl RunningEngine {

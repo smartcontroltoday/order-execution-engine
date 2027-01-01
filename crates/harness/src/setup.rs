@@ -120,18 +120,3 @@ pub fn market(request_id: &str, side: Side, quantity: Decimal) -> Result<OrderRe
     let price = Decimal::ONE_HUNDRED;
     Ok(OrderRequest { kind: OrderKind::Market, ..limit(request_id, side, quantity, price)? })
 }
-
-/// The fixed workload of the crash tests: what a strategy would submit again after a restart.
-/// The last order is meant to be canceled.
-///
-/// # Errors
-/// Never for the built-in values.
-pub fn script() -> Result<Vec<OrderRequest>, SetupError> {
-    let price = Decimal::ONE_HUNDRED;
-    Ok(vec![
-        limit("buy-1", Side::Buy, Decimal::from(4), price)?,
-        limit("sell-1", Side::Sell, Decimal::from(3), price)?,
-        market("market-1", Side::Buy, Decimal::from(2))?,
-        limit("cancel-me", Side::Buy, Decimal::from(5), Decimal::from(99))?,
-    ])
-}

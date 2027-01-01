@@ -1,6 +1,13 @@
 //! One random run: a sequence of actions, network faults and crashes, all derived from a seed.
 
-use std::{collections::BTreeSet, fmt, path::Path, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeSet,
+    fmt,
+    panic::{AssertUnwindSafe, catch_unwind},
+    path::Path,
+    sync::Arc,
+    time::Duration,
+};
 
 use execution_gateway::{ClientOrderId, ExchangeGateway, OrderKind, Side, TimeInForce};
 use order_engine::{
@@ -94,7 +101,16 @@ pub fn run_case_with<G: ExchangeGateway>(
         let runtime = paused_runtime()?;
         runtime.block_on(Run::execute(case, &directory.path().join("journal.db"), wrap))
     };
-    run().map_err(|cause| Box::new(CaseFailure { case, cause }))
+    // A panic is a finding as well and needs the seed just like any other.
+    let result = catch_unwind(AssertUnwindSafe(run)).unwrap_or_else(|panic| {
+        let text = panic
+            .downcast_ref::<String>()
+            .cloned()
+            .or_else(|| panic.downcast_ref::<&str>().map(ToString::to_string))
+            .unwrap_or_default();
+        Err(format!("panic: {text}").into())
+    });
+    result.map_err(|cause| Box::new(CaseFailure { case, cause }))
 }
 
 struct Run<'a, W> {

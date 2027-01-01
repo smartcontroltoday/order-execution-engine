@@ -16,10 +16,11 @@ rand_chacha.workspace = true
 rust_decimal.workspace = true
 tempfile.workspace = true
 thiserror.workspace = true
-tokio = { workspace = true, features = ["net", "test-util"] }
+tokio = { workspace = true, features = ["io-util", "net", "test-util"] }
 venue-simulator.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = ["process", "rt-multi-thread"] }
 proptest.workspace = true
 
 [lints]
