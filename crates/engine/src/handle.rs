@@ -145,7 +145,8 @@ impl EngineHandle {
     /// Checks, records and sends an order. Returns its id as soon as the order is
     /// durable; the venue's answer arrives as an [`EngineUpdate`].
     ///
-    /// Submitting the same request again returns the id of the existing order.
+    /// Submitting the same request again returns the id of its latest attempt, also if that one
+    /// has ended. To try again on purpose, use a new request id.
     ///
     /// # Errors
     /// See [`SubmitError`]; the order was not sent.

@@ -282,7 +282,7 @@ impl<G: ExchangeGateway, J: Journal> Actor<G, J> {
             self.book.book_fill(fill.clone())?;
             self.publish(EngineUpdate::Fill(fill));
         }
-        for order in tx.created.into_iter().chain(tx.updated) {
+        for order in tx.updated.into_iter().chain(tx.created) {
             debug!(id = %order.client_order_id, status = %order.status, filled = %order.filled,
                 "order");
             self.book.put_order(order.clone());
@@ -730,6 +730,7 @@ impl<G: ExchangeGateway, J: Journal> Actor<G, J> {
         order.venue_filled = order.venue_filled.max(order.filled);
         order.acknowledged = true;
         advance(&mut order, Trigger::Fill);
+        release(&mut order);
         let mut tx = JournalTx::update(self.clock.now(), order);
         tx.fill = Some(fill);
         self.commit(tx).await?;
@@ -800,9 +801,7 @@ impl<G: ExchangeGateway, J: Journal> Actor<G, J> {
         if order.status != before && report.reason.is_some() {
             order.reason = report.reason;
         }
-        if order.status != OrderStatus::Unknown && order.is_settled() {
-            order.halted = None;
-        }
+        release(&mut order);
         let settled = order.is_settled();
         self.commit_if_changed(order).await?;
 
@@ -1098,6 +1097,13 @@ impl<G: ExchangeGateway, J: Journal> Actor<G, J> {
             self.publish(EngineUpdate::Ready(true));
         }
         Ok(())
+    }
+}
+
+/// Ends a halt once the truth is known.
+fn release(order: &mut Order) {
+    if order.status != OrderStatus::Unknown && order.is_settled() {
+        order.halted = None;
     }
 }
 

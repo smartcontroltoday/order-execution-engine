@@ -6,7 +6,7 @@ use execution_gateway::{
 };
 use rust_decimal::Decimal;
 use sqlx::{
-    Connection, Row, SqliteConnection,
+    ConnectOptions, Connection, Row, SqliteConnection,
     sqlite::{
         SqliteConnectOptions, SqliteJournalMode, SqliteLockingMode, SqliteRow, SqliteSynchronous,
     },
@@ -67,7 +67,8 @@ impl SqliteJournal {
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(sync)
             .foreign_keys(true)
-            .busy_timeout(LOCK_WAIT);
+            .busy_timeout(LOCK_WAIT)
+            .disable_statement_logging();
         let mut connection = SqliteConnection::connect_with(&options).await?;
         // In exclusive locking mode the first write takes the lock and keeps it.
         let mut tx = connection.begin_with("BEGIN IMMEDIATE").await?;
@@ -256,11 +257,6 @@ impl Journal for SqliteJournal {
     async fn commit(&mut self, step: &JournalTx) -> Result<(), JournalError> {
         let at = time_text(step.at);
         let mut tx = self.connection.begin().await?;
-        for order in &step.created {
-            insert_order(&mut tx, order).await?;
-            let event = format!("{} (attempt {})", order_event(order), order.attempt);
-            audit(&mut tx, &at, Some(&order.client_order_id), event).await?;
-        }
         if let Some(fill) = &step.fill {
             insert_fill(&mut tx, fill).await?;
             let event = format!("fill {}: {} @ {}", fill.trade_id, fill.quantity, fill.price);
@@ -269,6 +265,11 @@ impl Journal for SqliteJournal {
         for order in &step.updated {
             update_order(&mut tx, order).await?;
             audit(&mut tx, &at, Some(&order.client_order_id), order_event(order)).await?;
+        }
+        for order in &step.created {
+            insert_order(&mut tx, order).await?;
+            let event = format!("{} (attempt {})", order_event(order), order.attempt);
+            audit(&mut tx, &at, Some(&order.client_order_id), event).await?;
         }
         if let Some(anomaly) = &step.anomaly {
             sqlx::query("INSERT INTO anomalies (at, description, fill) VALUES (?, ?, ?)")

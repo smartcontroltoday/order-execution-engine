@@ -1,5 +1,7 @@
 //! Demo and fault-case runner.
 
+mod demo;
+
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand};
@@ -14,6 +16,8 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Command {
+    /// Shows timeouts, races, a crash and the risk checks, then runs 200 random cases.
+    Demo,
     /// Repeats one random case.
     Replay {
         /// Seed of the case.
@@ -25,6 +29,9 @@ enum Command {
         /// Prints every observed order state.
         #[arg(long)]
         trace: bool,
+        /// Prints the engine's log to stderr.
+        #[arg(long)]
+        log: bool,
     },
     /// Runs many random cases and stops at the first failure.
     Fuzz {
@@ -60,18 +67,32 @@ fn fuzz(cases: u64, first_seed: u64, actions: u32) -> Result<String, String> {
     Ok(format!("{cases} cases passed: {}", summary(&total)))
 }
 
+fn replay(case: Case, trace: bool) -> Result<String, String> {
+    let report = run_case(case).map_err(|e| format!("FAILED: {e}"))?;
+    if trace {
+        for line in &report.trace {
+            println!("{line}");
+        }
+    }
+    Ok(format!("seed {} passed: {}", case.seed, summary(&report)))
+}
+
 fn main() -> ExitCode {
     let result = match Cli::parse().command {
-        Command::Replay { seed, actions, trace } => run_case(Case { seed, actions })
-            .map(|report| {
-                if trace {
-                    for line in &report.trace {
-                        println!("{line}");
-                    }
-                }
-                format!("seed {seed} passed: {}", summary(&report))
-            })
-            .map_err(|e| format!("FAILED: {e}")),
+        Command::Demo => {
+            demo::run().map_err(|e| format!("demo failed: {e}")).and_then(|()| fuzz(200, 0, 30))
+        }
+        Command::Replay { seed, actions, trace, log } => {
+            if log {
+                tracing_subscriber::fmt()
+                    .with_max_level(tracing_subscriber::filter::LevelFilter::DEBUG)
+                    .with_writer(std::io::stderr)
+                    .without_time()
+                    .with_ansi(false)
+                    .init();
+            }
+            replay(Case { seed, actions }, trace)
+        }
         Command::Fuzz { cases, first_seed, actions } => fuzz(cases, first_seed, actions),
     };
     match result {

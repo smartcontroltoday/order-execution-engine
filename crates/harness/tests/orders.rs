@@ -322,7 +322,8 @@ async fn without_proof_the_order_is_halted_and_never_resent() {
     // Evidence from the venue releases it.
     w.venue.inject(GatewayEvent::Fill(fake_fill(&id, "x1", Side::Buy, "10"))).await;
     wait_ms(1).await;
-    assert_eq!(w.status(&id).await, OrderStatus::Filled);
+    let order = w.order(&id).await;
+    assert_eq!((order.status, order.halted), (OrderStatus::Filled, None));
 }
 
 // ---------------------------------------------------------------- event stream
