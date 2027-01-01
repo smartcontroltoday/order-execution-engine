@@ -1,0 +1,33 @@
+# Standalone on purpose: no `*.workspace = true` fields, so this folder can be
+# copied into another repository unchanged (see ../../ARCHITECTURE.md).
+[package]
+name = "execution-gateway"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+description = "The ExchangeGateway trait and its domain types: the contract between an order engine and a venue."
+publish = false
+
+[features]
+default = []
+# Serialize/Deserialize for every public type; decimals are strings.
+serde = ["dep:serde", "chrono/serde", "rust_decimal/serde"]
+
+[dependencies]
+chrono = { version = "0.4.46", default-features = false, features = ["std"] }
+rust_decimal = { version = "1.43.0", default-features = false, features = ["std"] }
+serde = { version = "1.0.230", features = ["derive"], optional = true }
+thiserror = "2.0.29"
+tokio = { version = "1.55.1", default-features = false, features = ["sync"] }
+
+[dev-dependencies]
+serde_json = "1.0.158"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+missing_debug_implementations = "warn"
+
+[lints.clippy]
+unwrap_used = "warn"
+expect_used = "warn"
