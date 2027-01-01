@@ -1,0 +1,26 @@
+[package]
+name = "fault-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Runs the order engine against the simulated venue with random faults and crashes."
+
+[dependencies]
+chrono.workspace = true
+execution-gateway.workspace = true
+futures.workspace = true
+order-engine.workspace = true
+rand.workspace = true
+rand_chacha.workspace = true
+rust_decimal.workspace = true
+tempfile.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "test-util"] }
+venue-simulator.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true
